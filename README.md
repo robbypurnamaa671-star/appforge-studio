@@ -47,7 +47,7 @@ Try **one** app first, then batch the rest.
 
 Files land in `%USERPROFILE%\AppForge-Output\<package name>\`. Earlier builds move to `_history` inside that folder.
 
-To get a key file: **Download JKS**, or **Save JKS to folder** if the browser blocks it (Keystore Manager and each build page). Its passwords are under **Show passwords**.
+To get a key file: **Download JKS**, or **Save JKS and passwords to folder**, which also writes `keystore-info.txt` with the alias and passwords (Keystore Manager and each build page). To get that file with every build, turn on **Also write alias and passwords there** in Settings. It is readable text: never share or commit it.
 
 **Back up every keystore** (Keystore Manager → Encrypted backup). Without its key, a published app can't be updated.
 

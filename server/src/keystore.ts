@@ -10,6 +10,11 @@ const keytool = (args: string[], env: Record<string, string>) => run(jbin(anyJdk
 export interface Ks { id: string; name: string; file: string; alias: string; store_pass: string; key_pass: string; sha256: string; [k: string]: any }
 export const publicKs = (k: any) => { const { store_pass, key_pass, file, ...r } = k; return { ...r, filename: path.basename(file).replace(/^[0-9a-f]{10}-/, ""), apps: q.all("SELECT id, package_name, json_extract(config,'$.appName') AS name FROM apps WHERE keystore_id=?", k.id) }; };
 export const jksName = (k: any) => `${k.name.replace(/[^\w.-]/g, "-")}.jks`;
+/** Plain text on purpose: it exists so the owner can use the key elsewhere. Written only when asked for. */
+export function infoText(k: Ks, file: string) {
+  const s = secretsOf(k), apps = q.all("SELECT package_name FROM apps WHERE keystore_id=?", k.id).map((a) => a.package_name);
+  return ["KEYSTORE INFO - KEEP PRIVATE", "Anyone with this file and the .jks can sign apps as you.", "", `Keystore file:      ${file}`, `Key alias:          ${k.alias}`, `Keystore password:  ${s.store}`, `Key password:       ${s.key}`, "", `Name in AppForge:   ${k.name}`, `Used by:            ${apps.join(", ") || "-"}`, `Owner:              ${k.subject}`, `Valid until:        ${k.valid_until}`, `SHA-1:              ${k.sha1}`, `SHA-256:            ${k.sha256}`, ""].join("\r\n");
+}
 export const getKs = (id: string) => { const k = q.get<Ks>("SELECT * FROM keystores WHERE id=?", id); if (!k) throw new UserError("Keystore not found.", 404); return k; };
 export const secretsOf = (k: Ks) => ({ store: decrypt(k.store_pass), key: decrypt(k.key_pass) });
 

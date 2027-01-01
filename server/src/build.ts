@@ -5,7 +5,7 @@ import { dirs, emit, exists, now, outDirFor, packageError, q, read, rmrf, safeJo
 import { capacitorIdentity, customize, variantOf, walkFiles, type AppConfig, type Ctx } from "./customize.ts";
 import { detect, firstExisting, wrapperVersion, type Detection } from "./detect.ts";
 import { workingCopy } from "./git.ts";
-import { generateFor, getKs, secretsOf } from "./keystore.ts";
+import { generateFor, getKs, infoText, secretsOf } from "./keystore.ts";
 import { run, type RunOpts } from "./proc.ts";
 import { redact } from "./secrets.ts";
 import { captureScenario } from "./shots.ts";
@@ -180,6 +180,7 @@ export class Job {
 
     await this.step("publish", false, async () => {
       if (s.copyKeystore) fs.copyFileSync(ks.file, path.join(staged, "app-release.jks"));
+      if (s.copyKeystore && s.writeKeystoreInfo) fs.writeFileSync(path.join(staged, "keystore-info.txt"), infoText(ks, "app-release.jks"), { mode: 0o600 });
       publish(this.row.id, staged, outDir); q.run("UPDATE apps SET signed_sha256=? WHERE id=?", ks.sha256, app.id);
       if (final.apk) final.apk = path.join(outDir, "app-release.apk"); if (final.aab) final.aab = path.join(outDir, "app-release.aab");
     });
@@ -213,7 +214,7 @@ export class Job {
     return status;
   }
 }
-const OURS = ["app-release.apk", "app-release.aab", "app-release.jks", "screenshots", "build-report.json", "build-report.html", "build-log.txt"];
+const OURS = ["app-release.apk", "app-release.aab", "app-release.jks", "keystore-info.txt", "screenshots", "build-report.json", "build-report.html", "build-log.txt"];
 /** Swap in new files. The previous build moves to _history and is put back if anything goes wrong. */
 export function publish(id: number, staged: string, outDir: string) {
   fs.mkdirSync(outDir, { recursive: true });

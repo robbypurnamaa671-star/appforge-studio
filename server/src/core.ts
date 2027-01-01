@@ -61,7 +61,7 @@ const defaults = {
   outputDir: path.join(os.homedir(), "AppForge-Output"),
   // Short on purpose: Windows + node_modules + Gradle easily exceed 260 characters.
   workspaceDir: path.join(os.homedir(), "AFW"),
-  concurrency: 2, buildTimeoutMin: 60, copyKeystore: true, keepFailedWorkspace: false,
+  concurrency: 2, buildTimeoutMin: 60, copyKeystore: true, writeKeystoreInfo: false, keepFailedWorkspace: false,
   avd: "", headlessEmulator: false, screenWidth: 1080, screenHeight: 1920, screenDensity: 420, bootTimeoutSec: 300,
 };
 export type Settings = typeof defaults;

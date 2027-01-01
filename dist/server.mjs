@@ -28764,6 +28764,7 @@ CREATE TABLE IF NOT EXISTS presets(id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQU
       concurrency: 2,
       buildTimeoutMin: 60,
       copyKeystore: true,
+      writeKeystoreInfo: false,
       keepFailedWorkspace: false,
       avd: "",
       headlessEmulator: false,
@@ -91227,6 +91228,10 @@ var publicKs = (k) => {
   return { ...r, filename: path8.basename(file2).replace(/^[0-9a-f]{10}-/, ""), apps: q.all("SELECT id, package_name, json_extract(config,'$.appName') AS name FROM apps WHERE keystore_id=?", k.id) };
 };
 var jksName = (k) => `${k.name.replace(/[^\w.-]/g, "-")}.jks`;
+function infoText(k, file2) {
+  const s = secretsOf(k), apps = q.all("SELECT package_name FROM apps WHERE keystore_id=?", k.id).map((a) => a.package_name);
+  return ["KEYSTORE INFO - KEEP PRIVATE", "Anyone with this file and the .jks can sign apps as you.", "", `Keystore file:      ${file2}`, `Key alias:          ${k.alias}`, `Keystore password:  ${s.store}`, `Key password:       ${s.key}`, "", `Name in AppForge:   ${k.name}`, `Used by:            ${apps.join(", ") || "-"}`, `Owner:              ${k.subject}`, `Valid until:        ${k.valid_until}`, `SHA-1:              ${k.sha1}`, `SHA-256:            ${k.sha256}`, ""].join("\r\n");
+}
 var getKs = (id) => {
   const k = q.get("SELECT * FROM keystores WHERE id=?", id);
   if (!k) throw new UserError("Keystore not found.", 404);
@@ -92120,6 +92125,7 @@ sdk.dir=${sdk().replace(/\\/g, "\\\\").replace(/:/g, "\\:")}
     });
     await this.step("publish", false, async () => {
       if (s.copyKeystore) fs13.copyFileSync(ks.file, path11.join(staged, "app-release.jks"));
+      if (s.copyKeystore && s.writeKeystoreInfo) fs13.writeFileSync(path11.join(staged, "keystore-info.txt"), infoText(ks, "app-release.jks"), { mode: 384 });
       publish(this.row.id, staged, outDir);
       q.run("UPDATE apps SET signed_sha256=? WHERE id=?", ks.sha256, app2.id);
       if (final.apk) final.apk = path11.join(outDir, "app-release.apk");
@@ -92182,7 +92188,7 @@ sdk.dir=${sdk().replace(/\\/g, "\\\\").replace(/:/g, "\\:")}
     return status;
   }
 };
-var OURS = ["app-release.apk", "app-release.aab", "app-release.jks", "screenshots", "build-report.json", "build-report.html", "build-log.txt"];
+var OURS = ["app-release.apk", "app-release.aab", "app-release.jks", "keystore-info.txt", "screenshots", "build-report.json", "build-report.html", "build-log.txt"];
 function publish(id, staged, outDir) {
   fs13.mkdirSync(outDir, { recursive: true });
   const inc = path11.join(outDir, `.incoming-${id}`);
@@ -92785,11 +92791,16 @@ api.post("/keystores/:id/save", (x2, r) => {
   const k = getKs(x2.params.id), d = safeJoin(settings().outputDir, "_keystores", k.id), f = path13.join(d, jksName(k));
   fs15.mkdirSync(d, { recursive: true });
   fs15.copyFileSync(k.file, f);
+  fs15.writeFileSync(path13.join(d, "keystore-info.txt"), infoText(k, jksName(k)), { mode: 384 });
   try {
     openFolder(d);
   } catch {
   }
   r.json({ path: f });
+});
+api.post("/keystores/:id/info", (x2, r) => {
+  const k = getKs(x2.params.id);
+  r.type("text/plain").send(infoText(k, jksName(k)));
 });
 api.post("/keystores/:id/reveal", (x2, r) => {
   const s = secretsOf(getKs(x2.params.id));

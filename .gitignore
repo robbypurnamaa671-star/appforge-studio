@@ -4,3 +4,5 @@ node_modules
 *.afbackup
 .env*
 *.log
+keystore-info.txt
+*-info.txt
