@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Loader2, X } from "lucide-react";
+import { Check, ChevronRight, Download, FolderOpen, Loader2, X } from "lucide-react";
 export class ApiError extends Error { constructor(m: string, public code?: string) { super(m); } }
 export async function api<T = any>(path: string, method = "GET", body?: any): Promise<T> {
   let r: Response; try { r = await fetch("/api" + path, { method, headers: body !== undefined ? { "content-type": "application/json" } : {}, body: body !== undefined ? JSON.stringify(body) : undefined }); } catch { throw new ApiError("AppForge isn't responding. Check that its window is still open."); }
   if (!r.ok) { const j = await r.json().catch(() => ({})); throw new ApiError(j.error || "Something went wrong.", j.code); } return r.json();
 }
-export async function download(path: string, body: any, name: string) { const r = await fetch("/api" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new ApiError((await r.json()).error); const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+export async function download(path: string, body: any, name: string) { const r = await fetch("/api" + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!r.ok) throw new ApiError((await r.json()).error); const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 export const fileB64 = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
 export const go = (p: string) => { location.hash = p; };
 export const ago = (s?: string) => { if (!s) return "never"; const m = (Date.now() - Date.parse(s)) / 60000; return m < 1 ? "just now" : m < 60 ? `${Math.floor(m)} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }); };
@@ -48,3 +48,5 @@ export function Pipeline({ stages, labels }: { stages: any; labels?: boolean }) 
 }
 export const AppIcon = ({ a, size = 44 }: any) => a.config?.icon ? <img src={`/api/apps/${a.id}/asset/icon?v=${a.config.iconV || a.last?.id || 0}`} width={size} height={size} alt="" className="shrink-0 rounded-[22%] border border-line object-contain" style={{ background: a.config.iconBackground }} /> : <span aria-hidden className="grid shrink-0 place-items-center rounded-[22%] bg-soft font-semibold text-accent" style={{ width: size, height: size }}>{(a.config?.appName || "?")[0].toUpperCase()}</span>;
 export const LinkRow = ({ href, children }: any) => <a href={href} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-sunken">{children}<ChevronRight size={16} className="shrink-0 text-muted" /></a>;
+/** Two ways to get the key file: a browser download, or a copy written straight to the output folder. */
+export function KeyFile({ id }: { id: string }) { const { run, toast } = useStore(); return <><a href={`/api/keystores/${id}/jks`} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-line bg-surface px-3 text-sm font-medium hover:bg-sunken"><Download size={15} />Download JKS</a><Act onClick={() => run(async () => { const r = await api(`/keystores/${id}/save`, "POST"); toast("Keystore saved to\n" + r.path); })}><FolderOpen size={15} />Save JKS to folder</Act></>; }

@@ -91226,6 +91226,7 @@ var publicKs = (k) => {
   const { store_pass, key_pass, file: file2, ...r } = k;
   return { ...r, filename: path8.basename(file2).replace(/^[0-9a-f]{10}-/, ""), apps: q.all("SELECT id, package_name, json_extract(config,'$.appName') AS name FROM apps WHERE keystore_id=?", k.id) };
 };
+var jksName = (k) => `${k.name.replace(/[^\w.-]/g, "-")}.jks`;
 var getKs = (id) => {
   const k = q.get("SELECT * FROM keystores WHERE id=?", id);
   if (!k) throw new UserError("Keystore not found.", 404);
@@ -92771,10 +92772,24 @@ api.post("/keystores/:id/backup", (x2, r) => {
   r.setHeader("Content-Disposition", `attachment; filename="${k.name.replace(/[^\w.-]/g, "-")}.afbackup"`);
   r.type("application/octet-stream").send(backup(k.id, x2.body.passphrase));
 });
-api.post("/keystores/:id/jks", (x2, r) => {
+api.get("/keystores/:id/jks", (x2, r) => {
   const k = getKs(x2.params.id);
-  q.run("UPDATE keystores SET backed_up_at=? WHERE id=?", now(), k.id);
-  r.download(k.file, path13.basename(k.file).slice(11), { dotfiles: "allow" });
+  if (!exists(k.file)) throw new UserError("The keystore file is missing from the data folder.", 404);
+  r.download(k.file, jksName(k), { dotfiles: "allow" }, (e) => {
+    if (e) return void console.error("Keystore download failed:", e.message);
+    q.run("UPDATE keystores SET backed_up_at=? WHERE id=?", now(), k.id);
+    emit("queue", {});
+  });
+});
+api.post("/keystores/:id/save", (x2, r) => {
+  const k = getKs(x2.params.id), d = safeJoin(settings().outputDir, "_keystores", k.id), f = path13.join(d, jksName(k));
+  fs15.mkdirSync(d, { recursive: true });
+  fs15.copyFileSync(k.file, f);
+  try {
+    openFolder(d);
+  } catch {
+  }
+  r.json({ path: f });
 });
 api.post("/keystores/:id/reveal", (x2, r) => {
   const s = secretsOf(getKs(x2.params.id));

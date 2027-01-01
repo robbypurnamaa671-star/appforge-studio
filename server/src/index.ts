@@ -183,7 +183,11 @@ api.post("/keystores", async (x, r) => { r.json(K.publicKs(await K.generate(x.bo
 api.post("/keystores/import", async (x, r) => { r.json(K.publicKs(await K.importKs(x.body))); });
 api.post("/keystores/restore", async (x, r) => { r.json(K.publicKs(await K.restore(String(x.body.backup || ""), String(x.body.passphrase || "")))); });
 api.post("/keystores/:id/backup", (x, r) => { const k = K.getKs(x.params.id); r.setHeader("Content-Disposition", `attachment; filename="${k.name.replace(/[^\w.-]/g, "-")}.afbackup"`); r.type("application/octet-stream").send(K.backup(k.id, x.body.passphrase)); });
-api.post("/keystores/:id/jks", (x, r) => { const k = K.getKs(x.params.id); q.run("UPDATE keystores SET backed_up_at=? WHERE id=?", now(), k.id); r.download(k.file, path.basename(k.file).slice(11), { dotfiles: "allow" }); });
+// A plain attachment link, not a script-made file, so browsers and download managers treat it like any other download.
+// It only counts as backed up once the whole file was sent.
+api.get("/keystores/:id/jks", (x, r) => { const k = K.getKs(x.params.id); if (!exists(k.file)) throw new UserError("The keystore file is missing from the data folder.", 404); r.download(k.file, K.jksName(k), { dotfiles: "allow" }, (e) => { if (e) return void console.error("Keystore download failed:", e.message); q.run("UPDATE keystores SET backed_up_at=? WHERE id=?", now(), k.id); emit("queue", {}); }); });
+// Works without the browser. Same disk, so it is deliberately not recorded as a backup.
+api.post("/keystores/:id/save", (x, r) => { const k = K.getKs(x.params.id), d = safeJoin(settings().outputDir, "_keystores", k.id), f = path.join(d, K.jksName(k)); fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(k.file, f); try { openFolder(d); } catch { /* the path is shown anyway */ } r.json({ path: f }); });
 api.post("/keystores/:id/reveal", (x, r) => { const s = K.secretsOf(K.getKs(x.params.id)); r.json({ storePassword: s.store, keyPassword: s.key }); });
 api.delete("/keystores/:id", (x, r) => { K.removeKs(x.params.id); r.json({ ok: true }); });
 api.get("/settings", (_q, r) => { r.json({ ...settings(), githubToken: !!githubToken(), dataDir: DATA }); });
